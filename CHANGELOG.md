@@ -3,7 +3,30 @@
 All notable changes to this action. The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and
 versions follow [Semantic Versioning](https://semver.org/).
 
-## [0.1.0] - unreleased
+## [1.1.0] - 2027-01-02
+
+### Fixed
+
+- The README examples can be copied as they are: they use `@v1`. Before, they named `v0.1.0`, which GitHub cannot load,
+  with a placeholder instead of a commit.
+- The version in the log, the job summary and the `User-Agent` header is the version of the release. 1.0.1 still said
+  0.1.0.
+- Links in the job summary and in error messages go straight to the current pricing and sign-up pages.
+- The security policy names the supported major version, `v1`.
+
+### Changed
+
+- Bundles `@faslocalize/client` 0.3.0. Inputs, outputs, findings and exit codes stay as they were in 1.0.1.
+
+## [1.0.1] - 2026-12-15
+
+### Fixed
+
+- `action.yml` was not valid YAML, so GitHub could not load the action (`v0.1.0`).
+
+## [0.1.0] - 2026-12-13
+
+Do not use this version: GitHub cannot load its `action.yml`.
 
 ### Added
 

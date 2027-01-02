@@ -1,4 +1,4 @@
-// FAS Vietnamese Translation QA 0.1.0 (https://github.com/faslocalize/vietnamese-qa-action).
+// FAS Vietnamese Translation QA 1.1.0 (https://github.com/faslocalize/vietnamese-qa-action).
 // MIT License, Copyright (c) 2026 FAS Localize. Licences of bundled packages: dist/licenses.txt.
 import { createRequire as __fasCreateRequire } from 'node:module';
 const require = __fasCreateRequire(import.meta.url);
@@ -19946,10 +19946,13 @@ var LIMITS = Object.freeze({
   auditSegments: 500,
   /** POST /v1/audit with `options.llm: true`. */
   auditSegmentsWithLlm: 50,
-  /** POST /v1/translate (synchronous fast path). */
+  /** POST /v1/translate (synchronous): segments per request. */
   translateSegments: 20,
-  /** POST /v1/translate: source characters per request. */
-  translateSourceChars: 3e4,
+  /**
+   * POST /v1/translate: source characters per request, counted as the API does (see billedChars). Longer text goes
+   * to POST /v1/jobs. 30,000 until the API release of December 2026, which checks every request like a job.
+   */
+  translateSourceChars: 6e3,
   /** POST /v1/jobs. */
   jobSegments: 2e3,
   /** POST /v1/jobs `targetLangs`. */
@@ -20035,6 +20038,7 @@ function isPlainObject(value) {
   return proto === Object.prototype || proto === null;
 }
 var MAX_TIMEOUT_MS = 6e5;
+var DEFAULT_TRANSLATE_TIMEOUT_MS = 12e4;
 var MAX_RETRIES = 2;
 function abortedError() {
   return new FasApiError({ status: 0, code: "aborted", message: "The call was aborted" });
@@ -20495,7 +20499,7 @@ function createTransport(config) {
         throw new FasApiError({
           status: 0,
           code: "invalid_api_key",
-          message: "This call needs an API key: pass apiKey to createClient (keys: https://faslocalize.com/developers/signup)"
+          message: "This call needs an API key: pass apiKey to createClient (keys: https://faslocalize.com/signup)"
         });
       }
       headers.Authorization = `Bearer ${config.apiKey}`;
@@ -20553,6 +20557,13 @@ function createTransport(config) {
     }
   }
   return { request, error: makeError, redact: (text) => redactKey === void 0 ? text : redactKey(text) };
+}
+var HAN_KANA = /[\p{Script=Han}\p{Script=Hiragana}\p{Script=Katakana}]/u;
+var HANGUL = new RegExp("\\p{Script=Hangul}", "u");
+function billedChars(text) {
+  let n = 0;
+  for (const ch of text) n += HAN_KANA.test(ch) ? 3 : HANGUL.test(ch) ? 2 : 1;
+  return n;
 }
 function nextChunk(items, cursor, limits) {
   const out = [];
@@ -20825,7 +20836,7 @@ async function auditPairs(transport, pairs, options) {
     requestIds
   });
 }
-async function translateMany(transport, texts, options) {
+async function translateMany(transport, texts, options, defaultTimeoutMs) {
   if (!Array.isArray(texts)) throw argumentError("texts must be an array");
   const opts = checkOptions(options);
   const maxSegments = opts.maxSegmentsPerRequest === void 0 ? LIMITS.translateSegments : checkInteger(opts.maxSegmentsPerRequest, "maxSegmentsPerRequest", 1, LIMITS.translateSegments);
@@ -20835,6 +20846,7 @@ async function translateMany(transport, texts, options) {
   const baseKey = checkBaseKey(opts.idempotencyKey);
   const seen = /* @__PURE__ */ new Set();
   const segments = [];
+  const sizes = [];
   for (let i = 0; i < texts.length; i++) {
     if (!hasOwn(texts, i)) throw argumentError(`texts[${i}] is missing (the array has a hole)`);
     const text = texts[i];
@@ -20858,15 +20870,17 @@ async function translateMany(transport, texts, options) {
     const id = String(segment.id);
     if (seen.has(id)) throw argumentError(`texts[${i}] repeats the id "${showId(id)}"; ids must be unique`);
     seen.add(id);
-    if (segment.source.length > LIMITS.translateSourceChars) {
+    const size = billedChars(segment.source);
+    if (size > LIMITS.translateSourceChars) {
       throw new FasApiError({
         status: 0,
         code: "payload_too_large",
-        message: `texts[${i}] has ${segment.source.length} characters; POST /v1/translate takes at most ${LIMITS.translateSourceChars} source characters per request. Use createJob for long texts.`,
-        details: { field: `texts[${i}]`, limit: LIMITS.translateSourceChars, received: segment.source.length, alternative: "/v1/jobs" }
+        message: `texts[${i}] counts ${size} characters; POST /v1/translate takes at most ${LIMITS.translateSourceChars} source characters per request. Use createJob for long texts.`,
+        details: { field: `texts[${i}]`, limit: LIMITS.translateSourceChars, received: size, alternative: "/v1/jobs" }
       });
     }
     segments.push(segment);
+    sizes.push(size);
   }
   const translations = segments.map(() => "");
   const out = segments.map((s) => ({ id: String(s.id), source: s.source, target: "" }));
@@ -20876,6 +20890,8 @@ async function translateMany(transport, texts, options) {
   const result = { translations, segments: out, stats, requestIds, warnings };
   const indexById = /* @__PURE__ */ new Map();
   segments.forEach((s, i) => indexById.set(String(s.id), i));
+  const sizeOf = /* @__PURE__ */ new Map();
+  segments.forEach((s, i) => sizeOf.set(s, sizes[i]));
   const toSend = segments.filter((s) => s.source !== "");
   if (toSend.length === 0) return result;
   const base = stripUndefined({
@@ -20892,7 +20908,7 @@ async function translateMany(transport, texts, options) {
   const baseBytes = jsonBytes({ ...base, segments: [] }, "The translate options");
   const measured = toSend.map((segment) => ({
     item: segment,
-    chars: segment.source.length,
+    chars: sizeOf.get(segment),
     bytes: jsonBytes(segment, `Segment "${showId(String(segment.id))}"`) + 1
   }));
   for (const m of measured) {
@@ -20914,7 +20930,7 @@ async function translateMany(transport, texts, options) {
         { method: "POST", path: "/v1/translate", auth: true, body: { ...base, segments: chunk } },
         {
           signal,
-          timeoutMs: opts.timeoutMs,
+          timeoutMs: opts.timeoutMs ?? defaultTimeoutMs,
           maxRetries: opts.maxRetries,
           onResponse: opts.onResponse,
           idempotencyKey: chunkKey(baseKey, start, end)
@@ -21039,7 +21055,7 @@ async function waitForJob(transport, id, options) {
     interval = Math.min(Math.round(interval * 1.5), maxPollMs);
   }
 }
-var VERSION = "0.2.0";
+var VERSION = "0.3.0";
 var USER_AGENT_PATTERN = /^[\x20-\x7e]{1,200}$/;
 function optionalInteger(value, name, min, max, fallback) {
   if (value === void 0) return fallback;
@@ -21106,8 +21122,11 @@ function createClient(clientOptions) {
     maxResponseBytes: optionalInteger(options.maxResponseBytes, "maxResponseBytes", 1024, 200 * 1024 * 1024, 20 * 1024 * 1024),
     fetch: options.fetch
   });
-  async function call(spec, opts, check, what) {
-    const { data, meta } = await transport.request(spec, checkOptions(opts));
+  const translateTimeoutMs = optionalInteger(options.translateTimeoutMs, "translateTimeoutMs", 1, MAX_TIMEOUT_MS, DEFAULT_TRANSLATE_TIMEOUT_MS);
+  async function call(spec, opts, check, what, defaultTimeoutMs) {
+    const checked = checkOptions(opts);
+    if (defaultTimeoutMs !== void 0 && checked.timeoutMs === void 0) checked.timeoutMs = defaultTimeoutMs;
+    const { data, meta } = await transport.request(spec, checked);
     if (!check(data)) {
       throw transport.error({ status: meta.status, code: "invalid_response", message: `The API answer is not ${what}`, requestId: meta.requestId });
     }
@@ -21115,9 +21134,9 @@ function createClient(clientOptions) {
   }
   const isObject = (data) => isPlainObject(data);
   const isArray = (data) => Array.isArray(data);
-  const post = (path, body, opts, what = "an object") => {
+  const post = (path, body, opts, what = "an object", defaultTimeoutMs) => {
     if (!isPlainObject(body)) return Promise.reject(argumentError("The request body must be a plain object"));
-    return call({ method: "POST", path, auth: true, body }, opts, isObject, what);
+    return call({ method: "POST", path, auth: true, body }, opts, isObject, what, defaultTimeoutMs);
   };
   const client = {
     baseUrl,
@@ -21162,7 +21181,7 @@ function createClient(clientOptions) {
       return call(spec, opts, isObject, "an object");
     },
     score: (body, opts) => post("/v1/score", body, opts),
-    translate: (body, opts) => post("/v1/translate", body, opts),
+    translate: (body, opts) => post("/v1/translate", body, opts, "an object", translateTimeoutMs),
     createJob: (body, opts) => call(
       { method: "POST", path: "/v1/jobs", auth: true, body },
       opts,
@@ -21201,7 +21220,7 @@ function createClient(clientOptions) {
       return call({ method: "GET", path: "/v1/usage", auth: true, query: { period: opts.period } }, opts, isObject, "an object");
     },
     auditPairs: (pairs, opts) => auditPairs(transport, pairs, opts),
-    translateMany: (texts, opts) => translateMany(transport, texts, opts),
+    translateMany: (texts, opts) => translateMany(transport, texts, opts, translateTimeoutMs),
     waitForJob: (id, opts) => waitForJob(transport, id, opts)
   };
   return Object.freeze(client);
@@ -21326,7 +21345,7 @@ function num(n) {
 }
 
 // src/version.ts
-var VERSION2 = "0.1.0";
+var VERSION2 = "1.1.0";
 
 // src/report.ts
 var SEVERITY_RANK = { error: 3, warning: 2, info: 1 };
@@ -21424,7 +21443,7 @@ function renderSummary(outcome, opts) {
   if (outcome.requestIds.length > 0) meta.push(`Request ids: ${outcome.requestIds.slice(0, 10).map((id) => md(id, 80)).join(", ")}`);
   meta.push(`Action ${VERSION2}`);
   lines.push(
-    `<sub>${meta.join(" · ")} · Rules-based audit: no translation is made. [Data and privacy](https://faslocalize.com/privacy#api) · [Plans](https://faslocalize.com/developers) · Support: business&#64;faslocalize.com</sub>`,
+    `<sub>${meta.join(" · ")} · Rules-based audit: no translation is made. [Data and privacy](https://faslocalize.com/privacy#api) · [Plans](https://faslocalize.com/pricing) · Support: business&#64;faslocalize.com</sub>`,
     ""
   );
   return lines.join("\n");
@@ -26078,9 +26097,9 @@ function setOutputs(core, values) {
   }
 }
 var API_ERROR_HINTS = /* @__PURE__ */ new Map([
-  ["unauthorized", " Check the FAS_API_KEY secret (keys: https://faslocalize.com/developers)."],
+  ["unauthorized", " Check the FAS_API_KEY secret (keys: https://faslocalize.com/console/keys)."],
   ["forbidden_scope", " This key may not call the audit endpoint."],
-  ["quota_exceeded", " The monthly allowance is used up: see https://faslocalize.com/developers for plans and top-ups."],
+  ["quota_exceeded", " The monthly allowance is used up: see https://faslocalize.com/pricing for plans and top-ups."],
   ["rate_limited", " Too many requests: try again later."]
 ]);
 function apiErrorMessage(err) {

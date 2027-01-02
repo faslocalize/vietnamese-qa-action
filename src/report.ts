@@ -178,7 +178,7 @@ export function renderSummary(outcome: Outcome, opts: { failOn: string; reportPa
   meta.push(`Action ${VERSION}`)
   lines.push(
     `<sub>${meta.join(' · ')} · Rules-based audit: no translation is made. ` +
-      `[Data and privacy](https://faslocalize.com/privacy#api) · [Plans](https://faslocalize.com/developers) · Support: business&#64;faslocalize.com</sub>`,
+      `[Data and privacy](https://faslocalize.com/privacy#api) · [Plans](https://faslocalize.com/pricing) · Support: business&#64;faslocalize.com</sub>`,
     '',
   )
   return lines.join('\n')

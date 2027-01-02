@@ -73,7 +73,7 @@ THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLI
 
 ------------------------------------------------------------------------------
 
-@faslocalize/client 0.2.0
+@faslocalize/client 0.3.0
 License: MIT
 
 MIT License

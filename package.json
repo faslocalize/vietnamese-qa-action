@@ -1,6 +1,6 @@
 {
   "name": "vietnamese-qa-action",
-  "version": "0.1.0",
+  "version": "1.1.0",
   "private": true,
   "description": "GitHub Action: audit Vietnamese locale files with the FAS Vietnamese API and annotate pull requests.",
   "homepage": "https://faslocalize.com/docs/ci",
@@ -28,7 +28,7 @@
     "@actions/core": "3.0.1"
   },
   "devDependencies": {
-    "@faslocalize/client": "0.2.0",
+    "@faslocalize/client": "0.3.0",
     "@faslocalize/locale-files": "0.1.0",
     "@types/node": "26.6.11",
     "esbuild": "0.28.2",

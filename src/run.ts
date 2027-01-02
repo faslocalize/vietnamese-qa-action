@@ -40,9 +40,9 @@ function setOutputs(core: CoreLike, values: Partial<Record<keyof typeof OUTPUT_D
 }
 
 const API_ERROR_HINTS: ReadonlyMap<string, string> = new Map([
-  ['unauthorized', ' Check the FAS_API_KEY secret (keys: https://faslocalize.com/developers).'],
+  ['unauthorized', ' Check the FAS_API_KEY secret (keys: https://faslocalize.com/console/keys).'],
   ['forbidden_scope', ' This key may not call the audit endpoint.'],
-  ['quota_exceeded', ' The monthly allowance is used up: see https://faslocalize.com/developers for plans and top-ups.'],
+  ['quota_exceeded', ' The monthly allowance is used up: see https://faslocalize.com/pricing for plans and top-ups.'],
   ['rate_limited', ' Too many requests: try again later.'],
 ])
 

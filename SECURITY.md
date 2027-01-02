@@ -12,7 +12,7 @@ credit reporters who want to be named.
 
 ## Supported versions
 
-The latest release of the current major version (`v0`) gets security fixes.
+The latest release of the current major version (`v1`) gets security fixes.
 
 ## Scope
 

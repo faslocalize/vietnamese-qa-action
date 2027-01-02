@@ -2,6 +2,7 @@ import { existsSync, readFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { FasApiError } from '@faslocalize/client'
+import { VERSION } from '../src/version.js'
 import { run } from '../src/run.js'
 import { DUMMY_KEY, fakeCore, makeWorkspace } from './helpers.js'
 
@@ -90,7 +91,7 @@ describe('exit behaviour', () => {
   it('fails on findings at fail-on error, with annotations, summary and outputs', async () => {
     const { core, status, client, make } = await go({ 'api-key': DUMMY_KEY })
     expect(status).toBe('failed')
-    expect(make).toHaveBeenCalledWith({ apiKey: DUMMY_KEY, baseUrl: 'https://api.faslocalize.com', userAgent: 'faslocalize-github-action/0.1.0' })
+    expect(make).toHaveBeenCalledWith({ apiKey: DUMMY_KEY, baseUrl: 'https://api.faslocalize.com', userAgent: `faslocalize-github-action/${VERSION}` })
     expect(client.auditPairs).toHaveBeenCalledTimes(1)
     const [segments, options] = client.auditPairs.mock.calls[0] as unknown as [unknown[], Record<string, unknown>]
     expect(segments).toHaveLength(2)

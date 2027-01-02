@@ -49,7 +49,7 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-      - uses: faslocalize/vietnamese-qa-action@<full-commit-sha> # v0.1.0
+      - uses: faslocalize/vietnamese-qa-action@v1
         with:
           api-key: ${{ secrets.FAS_API_KEY }}
           files: locales/vi/**/*.json
@@ -58,14 +58,16 @@ jobs:
           require-api-key: true
 ```
 
-Pin the action to a full commit SHA (shown on the release page), as above, and let Dependabot or Renovate update it.
-Organizations that enforce SHA pinning or allow only selected actions must allow `faslocalize/vietnamese-qa-action`.
+`@v1` always points at the latest 1.x release. For a stricter setup, pin the full commit SHA shown on the
+[release page](https://github.com/faslocalize/vietnamese-qa-action/releases) and let Dependabot or Renovate update it. Do
+not use `v0.1.0`: GitHub cannot load that version. Organizations that enforce SHA pinning or allow only selected actions
+must allow `faslocalize/vietnamese-qa-action`.
 
 More examples:
 
 ```yaml
       # Several file types; skip generated files; fail on warnings too; keep a JSON report.
-      - uses: faslocalize/vietnamese-qa-action@<full-commit-sha> # v0.1.0
+      - uses: faslocalize/vietnamese-qa-action@v1
         with:
           api-key: ${{ secrets.FAS_API_KEY }}
           files: |
@@ -77,7 +79,7 @@ More examples:
           report-path: fas-report.json
 
       # Source files that do not sit next to the Vietnamese ones.
-      - uses: faslocalize/vietnamese-qa-action@<full-commit-sha> # v0.1.0
+      - uses: faslocalize/vietnamese-qa-action@v1
         with:
           api-key: ${{ secrets.FAS_API_KEY }}
           files: i18n/vi/*.json
@@ -136,7 +138,7 @@ and `local/untranslated` are warnings, `local/extra-key` is a note).
 
   ```yaml
       - id: fas
-        uses: faslocalize/vietnamese-qa-action@<full-commit-sha> # v0.1.0
+        uses: faslocalize/vietnamese-qa-action@v1
         with:
           api-key: ${{ secrets.FAS_API_KEY }}
           files: locales/vi/**/*.json
